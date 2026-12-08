@@ -1,0 +1,21 @@
+name: deploy
+on:
+  push:
+    branches: [dev, main]
+concurrency: deploy-${{ github.ref_name }}
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            ENV=prod; export HOST_PORT=8080
+          else
+            ENV=dev; export HOST_PORT=8081
+          fi
+          export ENV_FILE=/opt/myapp/$ENV.env
+          export TAG=$(git rev-parse 'HEAD^{tree}')
+          docker image inspect myapp:$TAG >/dev/null 2>&1 || docker compose build
+          docker compose -p myapp-$ENV up -d --no-build --wait
